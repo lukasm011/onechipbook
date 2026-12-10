@@ -9,8 +9,12 @@ module dummy_mem#(
     localparam addr_width = $clog2(MEM_WORDS);
     initial begin
     static string hex_file = "/home/lukas/digital/onechipbook/sim/test_sw/build/test.hex";
+    for(int i = 0; i < MEM_WORDS; i++) begin
+        mem[i] = 32'b0;
+    end
     if($value$plusargs("HEX_FILE=%s", hex_file)) $display("Got hexfile. %s", hex_file);
     $readmemh(hex_file, mem);
+    $display("%h", mem[4296]);
     end
     typedef enum {IDLE, READ, WRITE} state_t;
     state_t state;

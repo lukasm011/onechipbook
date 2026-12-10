@@ -2,14 +2,14 @@
 module controller (
     input logic clk,
     input logic resetn,
-    output logic [10 : 0] alu_controlvec,
+    output logic [11 : 0] alu_controlvec,
     output logic aluoutwrite,
     output logic memoutsrc,
     output logic pcwrite,
     output logic irwrite,
-    output logic regsrc,
-    output logic srcasel,
-    output logic [1 : 0] srcbsel,
+    output logic [1 : 0] regsrc,
+    output logic [1 : 0] srcasel,
+    output logic [2 : 0] srcbsel,
     output logic mvalid,
     output logic pcsrc,
     input logic [31 : 0] instr,
@@ -17,8 +17,9 @@ module controller (
     output logic [3 : 0] wstrb,
     output logic [3 : 0] rstrb,
     output logic reg_sign,
-    output logic immsrc,
+    output logic [2 : 0] immsrc,
     input logic alu_zeroflag,
+    input logic [1 : 0] memstrb,
     output logic ar_bypass
 );
     //Instruction sections
@@ -38,16 +39,22 @@ module controller (
     localparam int sr_bit = 8;
     localparam int arlog_bit = 9;
     localparam int add_bypass_bit = 10;
+    localparam int addmux_bit = 11;
     //Opcodes
     localparam logic [6 : 0] rtype = 7'b0110011;
     localparam logic [6 : 0] itype = 7'b0010011;
     localparam logic [6 : 0] loadtype = 7'b000011;
     localparam logic [6 : 0] stype = 7'b0100011;
     localparam logic [6 : 0] btype = 7'b1100011;
+    localparam logic [6 : 0] jtype = 7'b1101111;
+    localparam logic [6 : 0] jrtype = 7'b1100111;
+    localparam logic [6 : 0] utype = 7'b0110111;
+    localparam logic [6 : 0] auitype = 7'b0010111;
     // Next signal values
     logic next_mvalid, branch_cond;
     //States
-    typedef enum {FETCH, DECODE, R_EXEC, R_WB, I_EXEC, L_EXEC, L_MEM, L_WB, S_EXEC, S_MEM, B_EXEC1, B_EXEC2, B_WB} state_t;
+    typedef enum {FETCH, DECODE, R_EXEC, R_WB, I_EXEC, L_EXEC, L_MEM, L_WB,
+                S_EXEC, S_MEM, B_EXEC1, B_EXEC2, B_WB, J_EXEC, U_EXEC, U_WB, J_WB} state_t;
     state_t state, next_state;
     //
     // Clocked control
@@ -119,6 +126,18 @@ module controller (
                         btype: begin
                             next_state = B_EXEC1;
                         end
+                        jrtype: begin
+                            next_state = J_EXEC;
+                        end
+                        jtype: begin
+                            next_state = J_EXEC;
+                        end
+                        utype: begin
+                            next_state = U_EXEC;
+                        end
+                        auitype: begin
+                            next_state = U_EXEC;
+                        end
                         default: begin
                             //OPCODE NOT RECOGNIZED, SKIP
                             next_state = FETCH;
@@ -185,7 +204,6 @@ module controller (
                     memoutsrc = 1;
                     next_mvalid = 1;
                     if(svalid) begin
-                        irwrite = 1;
                         next_mvalid = 0;
                         rstrb = 4'b1111;
                         regsrc = 0;
@@ -231,10 +249,10 @@ module controller (
                 S_MEM: begin
                     case(funct3)
                         0: begin
-                            wstrb = 4'b0001; //sb
+                            wstrb[memstrb] = 1; //sb
                         end
                         1: begin
-                            wstrb = 4'b0011; //sh
+                            wstrb[memstrb+:2] = 2'b11; //sh
                         end
                         default: begin
                             wstrb = 4'b1111; //sw
@@ -294,10 +312,50 @@ module controller (
                     srcasel = 0;
                     srcbsel = 2;
                     alu_controlvec[add_bit] = 1;
-                    immsrc = 1;
+                    immsrc = 2;
                     ar_bypass = 1;
                     pcsrc = 0;
                     pcwrite = 1;
+                    next_state = FETCH;
+                end
+                J_EXEC: begin
+                    //State covers both jal and jalr execution stages
+                    srcasel = {1'b0, ~instr[3]}; //Differentiates between jal and jalr
+                    srcbsel = 2;
+                    immsrc = instr[3] ? 4 : 0;
+                    alu_controlvec[add_bit] = 1;
+                    alu_controlvec[addmux_bit] = instr[3];
+                    rstrb = 4'b1111;
+                    regsrc = 2; //write from PC
+                    ar_bypass = 1;
+                    pcwrite = 1;
+                    next_state = FETCH;
+                end
+                U_EXEC: begin
+                    //State covers both lui and auipc execution stages
+                    srcasel = 2;
+                    srcbsel = 3;
+                    immsrc = 3;
+                    alu_controlvec[sll_bit] = 1;
+                    if(opcode[5]) begin
+                        rstrb = 4'b1111;
+                        ar_bypass = 1;
+                        regsrc = 1;
+                        next_state = FETCH;
+                    end
+                    else begin
+                        aluoutwrite = 1;
+                        next_state = U_WB;
+                    end
+                end
+                U_WB: begin
+                    srcbsel = 4;
+                    srcasel = 0;
+                    alu_controlvec[add_bit] = 1;
+                    alu_controlvec[addmux_bit] = 1;
+                    ar_bypass = 1;
+                    rstrb = 4'b1111;
+                    regsrc = 1;
                     next_state = FETCH;
                 end
             endcase

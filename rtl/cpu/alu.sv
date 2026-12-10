@@ -4,7 +4,7 @@ module alu(
     input logic [31 : 0] srcb,
     input logic [31 : 0] srcc,
     output logic [31 : 0] result,
-    input logic [10 : 0] controlvec,
+    input logic [11 : 0] controlvec,
     output logic zeroflag
     );
     /************************/
@@ -20,6 +20,7 @@ module alu(
     /*[8] - sr              */
     /*[9] - a/l             */
     /*[10]- addbpypass      */
+    /*[11]- addmux          */
     /************************/
     
     //internal result signal
@@ -27,14 +28,14 @@ module alu(
 
     //addsub
     logic [32 : 0] add_res;
-    logic [31 : 0] bypass_res;
+    logic [31 : 0] pc_sub;
     logic [31 : 0] add_srca, add_srcb;
     
     assign add_res = {1'b0, add_srca} + {1'b0, add_srcb} + {31'h0, (|controlvec[3 : 1])};
-    assign add_srca = srca;
+    assign add_srca = controlvec[11] ? pc_sub : srca;
     assign add_srcb = | {controlvec[1], controlvec[2], controlvec[3]}  ? ~srcb : srcb;
     
-    assign bypass_res = srcc + 31'b1 + ~(31'd4);
+    assign pc_sub = srcc - 4;
     
     //cmps
     logic cmps_res;
@@ -74,7 +75,7 @@ module alu(
                     controlvec[3] ? {31'h0, cmpu_res} : controlvec[4] ? xor_res : controlvec[5] ? or_res :
                     controlvec[6] ? and_res : controlvec[7] ? sll_res : controlvec[8] ? sr_res : 0;
 
-    assign result = controlvec[10] ? bypass_res : result_sig;
+    assign result = controlvec[10] ? pc_sub : result_sig;
 
     //zero flag
     assign zeroflag = !(|result_sig);

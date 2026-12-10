@@ -2,15 +2,18 @@ import subprocess
 import re
 import argparse
 
-TEST_SIM = "/home/lukas/digital/onechipbook/sim/test_sw/build/test_sim.elf"
 TESTBENCH = "/home/lukas/digital/onechipbook/sim/cpu/obj_dir/Vcpu_tb"
 CMD_FILE = "/home/lukas/digital/onechipbook/sim/test_sw/build/spike_cmds.txt"
 # CL Arguments
 parser = argparse.ArgumentParser()
 parser.add_argument('-hex', action="store")
+parser.add_argument('-nostack', action="store_true")
+parser.add_argument('-elf', action="store", default="build/test.elf")
 parser.add_argument('-debug', action="store_true")
 parser.add_argument('-memsize', action="store", dest='memsize')
 parser.add_argument('-startaddr', action="store", dest='startaddr')
+parser.add_argument('-find_end', action="store_true")
+parser.add_argument('-so', action="store", dest="so", default="0") #size override
 args=parser.parse_args()
 
 ABI_TO_X = {
@@ -24,18 +27,34 @@ ABI_TO_X = {
     "t3": 28, "t4": 29, "t5": 30, "t6": 31,
 }
 
+IGNORED_REGS = []
+
+if(args.nostack):
+	IGNORED_REGS.append(2)
 
 #Find program size
-program_size = int(subprocess.run(["riscv64-unknown-elf-size", TEST_SIM], capture_output=True).stdout.decode('ASCII').split()[6])
+program_size = int(args.so, 0)
+
+
+if(not program_size):
+	if(args.find_end):
+		objdump = (subprocess.run(["riscv64-unknown-elf-objdump", "-d", args.elf], capture_output=True)).stdout.decode('ASCII')
+		objdump = re.findall(r"([0-9a-f]+):	00000063          	beqz	zero,.{4} <pass", objdump)
+		if(args.debug):
+			print(f"{objdump}")
+		program_size = int(objdump[0], 16) - 0x4000
+	else:
+		program_size = int(subprocess.run(["riscv64-unknown-elf-size", args.elf], capture_output=True).stdout.decode('ASCII').split()[6])
 
 #Write spike commands
 with open(CMD_FILE, "w") as cmd:
-	cmd.write(f"until pc 0 {hex(program_size-4+0x4000)}\nreg 0\nquit\n")
+	cmd.write(f"until pc 0 {hex(program_size+0x4000)}\nreg 0\nquit\n")
 
 if(args.debug):
 	print(f"PROGSIZE: {program_size}")
+	print(f"{args.elf}")
 
-golden_model_proc = subprocess.run(["spike", "-d", "--isa=rv32i", "-l", "--log-commits", f"-m0x4000:{args.memsize if args.memsize else program_size}", f"--debug-cmd={CMD_FILE}", f"{TEST_SIM}"], capture_output=True)
+golden_model_proc = subprocess.run(["spike", "-d", "--isa=rv32i", "-l", "--log-commits", f"-m0x4000:{args.memsize if args.memsize else program_size}", f"--debug-cmd={CMD_FILE}", f"{args.elf}"], capture_output=True)
 
 golden_model = dict((re.findall("([a-z0-9]+): (0x[0-9a-f]{8})", golden_model_proc.stderr.decode('ASCII'))))
 
@@ -47,7 +66,8 @@ golden_model = {ABI_TO_X.get(r): golden_model.get(r) for r in golden_model}
 
 if(args.debug):
 	print(args.hex)
-real_model_proc = subprocess.run([TESTBENCH, f"+PROGSIZE={program_size}", f"+HEX_FILE={args.hex}"], capture_output=True)
+	print(f"progsize: {program_size}")
+real_model_proc = subprocess.run([TESTBENCH, f"+PROGSIZE={program_size+0x4000}", f"+HEX_FILE={args.hex}"], capture_output=True)
 
 real_model = dict((re.findall("([0-9]+): ([0-9a-f]{8})", real_model_proc.stdout.decode('ASCII'))))
 
@@ -60,9 +80,12 @@ golden_model_log = re.findall("x([0-9a-f]{8}) .*? x([0-9]+) +0x([0-9a-f]{8})", g
 if(args.debug):
 	print(f"DEBUG REAL {real_model_log}\n")
 	print(f"DEBUG GOLDEN {golden_model_log}\n")
+	print(f"startaddr {args.startaddr}")
 
 offset = 0
 while(int(golden_model_log[offset][0], 16) != int(args.startaddr, 0)):
+	if(args.debug):
+		print(f"compared {int(golden_model_log[offset][0], 16)} with {int(args.startaddr, 0)}")
 	offset+=1
 
 #Compare outputs
@@ -73,11 +96,11 @@ for i in range(len(real_model_log)):
 		test = False
 	if(golden_model_log[offset+i][1] != real_model_log[i][0]):
 		#Check allignment, test outputs need to be revised if wrong. Does not imply non-matching registers
-		print(f"Registers do not lign up at {offset+i}.\nExpected {golden_model_log[offset+i][1]}.\nGot{real_model_log[i][0]}.")
+		print(f"Registers do not lign up at {offset+i}.\nExpected {golden_model_log[offset+i]}.\nGot{real_model_log[i]}.")
 print("==========================")
 
 for i in range(1, 32):
-	if((int(golden_model.get(i), 16) != int("0x"+str(real_model.get(i)), 16))):
+	if((int(golden_model.get(i), 16) != int("0x"+str(real_model.get(i)), 16)) and i not in IGNORED_REGS):
 		print(f"\033[0mTest failed! Register {i} is {real_model.get(i)}, should be {golden_model.get(i)}\033[0m")
 		test = False
 if(test):

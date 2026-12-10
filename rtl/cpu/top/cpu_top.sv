@@ -1,15 +1,20 @@
-module cpu_top(
+module cpu_top #(
+    parameter int PROGADDR_START = 16384
+)(
     input logic clk,
     input logic resetn,
     native_if bus
 );
-    logic pcwrite, irwrite, memoutsrc, regsrc, srcasel, pcsrc;
-    logic aluoutwrite, sign, immsrc, alu_zeroflag, ar_bypass;
-    logic [1 : 0] srcbsel;
-    logic [10 : 0] alu_controlvec;
+    logic pcwrite, irwrite, memoutsrc, pcsrc;
+    logic aluoutwrite, sign, alu_zeroflag, ar_bypass;
+    logic [1 : 0] regsrc, srcasel, memstrb;
+    logic [2 : 0] srcbsel, immsrc;
+    logic [11 : 0] alu_controlvec;
     logic [31 : 0] instr;
     logic [3 : 0] reg_strb;
-    datapath datapath_instance (
+    datapath #(
+        .PROGADDR_START(PROGADDR_START)
+    )datapath_instance (
         .clk(clk),
         .resetn(resetn),
         .alu_controlvec(alu_controlvec),
@@ -27,7 +32,8 @@ module cpu_top(
         .aluoutwrite(aluoutwrite),
         .immsrc(immsrc),
         .alu_zeroflag(alu_zeroflag),
-        .ar_bypass(ar_bypass)
+        .ar_bypass(ar_bypass),
+        .memstrb(memstrb)
     );
 
     controller controller_instance (
@@ -50,6 +56,7 @@ module cpu_top(
         .aluoutwrite(aluoutwrite),
         .immsrc(immsrc),
         .alu_zeroflag(alu_zeroflag),
-        .ar_bypass(ar_bypass)
+        .ar_bypass(ar_bypass),
+        .memstrb(memstrb)
     );
 endmodule

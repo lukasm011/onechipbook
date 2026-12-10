@@ -1,6 +1,6 @@
 ENTRY(_start)
 SECTIONS
 {
-    . = 0x0000;
+    . = 0x4000;
     .text : {*(.text)}
 }
