@@ -8,7 +8,7 @@ module dummy_mem#(
     logic [31 : 0] mem [0 : MEM_WORDS];
     localparam addr_width = $clog2(MEM_WORDS);
     initial begin
-    static string hex_file = "/home/lukas/digital/onechipbook/sim/test_sw/build/test.hex";
+    static string hex_file = "test_sw/build/test.hex";
     for(int i = 0; i < MEM_WORDS; i++) begin
         mem[i] = 32'b0;
     end

@@ -2,8 +2,8 @@ import subprocess
 import re
 import argparse
 
-TESTBENCH = "/home/lukas/digital/onechipbook/sim/cpu/obj_dir/Vcpu_tb"
-CMD_FILE = "/home/lukas/digital/onechipbook/sim/test_sw/build/spike_cmds.txt"
+TESTBENCH = "../../cpu/obj_dir/Vcpu_tb"
+CMD_FILE = "../build/spike_cmds.txt"
 # CL Arguments
 parser = argparse.ArgumentParser()
 parser.add_argument('-hex', action="store")
