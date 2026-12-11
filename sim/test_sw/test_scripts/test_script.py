@@ -1,9 +1,12 @@
 import subprocess
 import re
 import argparse
+import os
 
-TESTBENCH = "../../cpu/obj_dir/Vcpu_tb"
-CMD_FILE = "../build/spike_cmds.txt"
+CWD = str(os.path.abspath(os.path.dirname(__file__)))
+
+TESTBENCH = CWD+"/../../cpu/obj_dir/Vcpu_tb"
+CMD_FILE = CWD+"/../build/spike_cmds.txt"
 # CL Arguments
 parser = argparse.ArgumentParser()
 parser.add_argument('-hex', action="store")
@@ -11,8 +14,9 @@ parser.add_argument('-nostack', action="store_true")
 parser.add_argument('-elf', action="store", default="build/test.elf")
 parser.add_argument('-debug', action="store_true")
 parser.add_argument('-memsize', action="store", dest='memsize')
-parser.add_argument('-startaddr', action="store", dest='startaddr')
+parser.add_argument('-startaddr', action="store", dest='startaddr', default="0x4000")
 parser.add_argument('-find_end', action="store_true")
+parser.add_argument('-toolchain', action="store", default="riscv64-unknown-elf-")
 parser.add_argument('-so', action="store", dest="so", default="0") #size override
 args=parser.parse_args()
 
@@ -38,23 +42,23 @@ program_size = int(args.so, 0)
 
 if(not program_size):
 	if(args.find_end):
-		objdump = (subprocess.run(["riscv64-unknown-elf-objdump", "-d", args.elf], capture_output=True)).stdout.decode('ASCII')
+		objdump = (subprocess.run([args.toolchain+"objdump", "-d", args.elf], capture_output=True)).stdout.decode('ASCII')
 		objdump = re.findall(r"([0-9a-f]+):	00000063          	beqz	zero,.{4} <pass", objdump)
 		if(args.debug):
 			print(f"{objdump}")
-		program_size = int(objdump[0], 16) - 0x4000
+		program_size = int(objdump[0], 16) - int(args.startaddr, 0)
 	else:
-		program_size = int(subprocess.run(["riscv64-unknown-elf-size", args.elf], capture_output=True).stdout.decode('ASCII').split()[6])
+		program_size = int(subprocess.run([args.toolchain+"size", args.elf], capture_output=True).stdout.decode('ASCII').split()[6])
 
 #Write spike commands
 with open(CMD_FILE, "w") as cmd:
-	cmd.write(f"until pc 0 {hex(program_size+0x4000)}\nreg 0\nquit\n")
+	cmd.write(f"until pc 0 {hex(program_size+int(args.startaddr, 0))}\nreg 0\nquit\n")
 
 if(args.debug):
 	print(f"PROGSIZE: {program_size}")
 	print(f"{args.elf}")
 
-golden_model_proc = subprocess.run(["spike", "-d", "--isa=rv32i", "-l", "--log-commits", f"-m0x4000:{args.memsize if args.memsize else program_size}", f"--debug-cmd={CMD_FILE}", f"{args.elf}"], capture_output=True, timeout=25)
+golden_model_proc = subprocess.run(["spike", "-d", "--isa=rv32i", "-l", "--log-commits", f"-m{int(args.startaddr, 0)}:{args.memsize if args.memsize else program_size}", f"--debug-cmd={CMD_FILE}", f"{args.elf}"], capture_output=True, timeout=25)
 
 golden_model = dict((re.findall("([a-z0-9]+): (0x[0-9a-f]{8})", golden_model_proc.stderr.decode('ASCII'))))
 
@@ -67,7 +71,7 @@ golden_model = {ABI_TO_X.get(r): golden_model.get(r) for r in golden_model}
 if(args.debug):
 	print(args.hex)
 	print(f"progsize: {program_size}")
-real_model_proc = subprocess.run([TESTBENCH, f"+PROGSIZE={program_size+0x4000}", f"+HEX_FILE={args.hex}"], capture_output=True, timeout=25)
+real_model_proc = subprocess.run([TESTBENCH, f"+PROGSIZE={program_size+int(args.startaddr, 0)}", f"+HEX_FILE={args.hex}"], capture_output=True, timeout=25)
 
 real_model = dict((re.findall("([0-9]+): ([0-9a-f]{8})", real_model_proc.stdout.decode('ASCII'))))
 

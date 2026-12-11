@@ -24,7 +24,7 @@ test_final: $(BUILD_DIR)test.hex $(BUILD_DIR)test.elf
 official_test: $(RVT_32UI_HEXS)
 	$(MAKE) -C $(DUT_PATH) clean
 	$(MAKE) -C $(DUT_PATH)
-	$(PY) test_scripts/test_script.py -hex="build/$(TEST_NAME).hex" -memsize=$(MEMSIZE) -startaddr=$(PROGSTART) -elf=$(BUILD_DIR)$(TEST_NAME).elf -nostack -find_end
+	$(PY) test_scripts/test_script.py -hex="build/$(TEST_NAME).hex" -memsize=$(MEMSIZE) -startaddr=$(PROGSTART) -elf=$(BUILD_DIR)$(TEST_NAME).elf -nostack -find_end -debug
 
 $(BUILD_DIR)%.hex: $(BUILD_DIR)%.elf
 	$(TOOLCHAIN)objcopy -O binary $< $(BUILD_DIR)$*.bin
