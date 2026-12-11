@@ -7,6 +7,8 @@ CWD = str(os.path.abspath(os.path.dirname(__file__)))
 
 TESTBENCH = CWD+"/../../cpu/obj_dir/Vcpu_tb"
 CMD_FILE = CWD+"/../build/spike_cmds.txt"
+WAVEFORM_FILE = CWD+"/../../cpu/obj_dir/waveform.fst"
+
 # CL Arguments
 parser = argparse.ArgumentParser()
 parser.add_argument('-hex', action="store")
@@ -71,7 +73,7 @@ golden_model = {ABI_TO_X.get(r): golden_model.get(r) for r in golden_model}
 if(args.debug):
 	print(args.hex)
 	print(f"progsize: {program_size}")
-real_model_proc = subprocess.run([TESTBENCH, f"+PROGSIZE={program_size+int(args.startaddr, 0)}", f"+HEX_FILE={args.hex}"], capture_output=True, timeout=25)
+real_model_proc = subprocess.run([TESTBENCH, f"+PROGSIZE={program_size+int(args.startaddr, 0)}", f"+HEX_FILE={args.hex}", f"+WAVEFORM={WAVEFORM_FILE}"], capture_output=True, timeout=25)
 
 real_model = dict((re.findall("([0-9]+): ([0-9a-f]{8})", real_model_proc.stdout.decode('ASCII'))))
 

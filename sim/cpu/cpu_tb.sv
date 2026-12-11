@@ -5,6 +5,7 @@ module cpu_tb;
     logic clk, resetn;
     native_if bus();
     parameter int PROGSTART = 16384;
+    string WAVEFORM = "waveform.fst";
     cpu_top #(
         .PROGADDR_START(PROGSTART)
     ) dut (
@@ -34,7 +35,9 @@ module cpu_tb;
             $display("PROGSIZE OF %d RECEIVED", progsize);
         else
             progsize = 44; //default value
-        $dumpfile("/home/lukas/digital/onechipbook/sim/cpu/obj_dir/waveform.fst");
+        if($value$plusargs("WAVEFORM=%s", WAVEFORM))
+            $display("WAVEFORM FILE OF %s RECEIVED", WAVEFORM);
+        $dumpfile(WAVEFORM);
         $dumpvars;
         clk = 0;
         resetn = 1;
