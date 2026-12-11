@@ -4,8 +4,9 @@
 module cpu_tb;
     logic clk, resetn;
     native_if bus();
+    parameter int PROGSTART = 16384;
     cpu_top #(
-        .PROGADDR_START(16384)
+        .PROGADDR_START(PROGSTART)
     ) dut (
         .clk(clk),
         .resetn(resetn),
@@ -47,7 +48,7 @@ module cpu_tb;
         end
         else begin
             //NORMAL EXECUTION
-            while(dut.datapath_instance.pc != progsize || dut.controller_instance.state != 0 /*fetch state*/) begin
+            while(dut.datapath_instance.pc < progsize || dut.controller_instance.state != 0 /*fetch state*/) begin
                 @(posedge clk);
             end
             for(integer i = 1; i < 32; i++) begin

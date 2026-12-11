@@ -14,13 +14,11 @@ module dummy_mem#(
     end
     if($value$plusargs("HEX_FILE=%s", hex_file)) $display("Got hexfile. %s", hex_file);
     $readmemh(hex_file, mem);
-    $display("%h", mem[4296]);
     end
     typedef enum {IDLE, READ, WRITE} state_t;
     state_t state;
     //NOTE: NOT TO BE USED FOR PERFORMANCE BENCHMARKING AS THE CYCLES
     //MAY NOT MATCH THE ACTUAL PERFORMANCE OF M4K MEMORY BLOCKS
-    //TODO CHECK
     always_ff @(posedge clk) begin
         if(~resetn) begin
             bus.svalid <= 0;

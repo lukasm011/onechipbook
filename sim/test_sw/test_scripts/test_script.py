@@ -54,7 +54,7 @@ if(args.debug):
 	print(f"PROGSIZE: {program_size}")
 	print(f"{args.elf}")
 
-golden_model_proc = subprocess.run(["spike", "-d", "--isa=rv32i", "-l", "--log-commits", f"-m0x4000:{args.memsize if args.memsize else program_size}", f"--debug-cmd={CMD_FILE}", f"{args.elf}"], capture_output=True)
+golden_model_proc = subprocess.run(["spike", "-d", "--isa=rv32i", "-l", "--log-commits", f"-m0x4000:{args.memsize if args.memsize else program_size}", f"--debug-cmd={CMD_FILE}", f"{args.elf}"], capture_output=True, timeout=25)
 
 golden_model = dict((re.findall("([a-z0-9]+): (0x[0-9a-f]{8})", golden_model_proc.stderr.decode('ASCII'))))
 
@@ -67,7 +67,7 @@ golden_model = {ABI_TO_X.get(r): golden_model.get(r) for r in golden_model}
 if(args.debug):
 	print(args.hex)
 	print(f"progsize: {program_size}")
-real_model_proc = subprocess.run([TESTBENCH, f"+PROGSIZE={program_size+0x4000}", f"+HEX_FILE={args.hex}"], capture_output=True)
+real_model_proc = subprocess.run([TESTBENCH, f"+PROGSIZE={program_size+0x4000}", f"+HEX_FILE={args.hex}"], capture_output=True, timeout=25)
 
 real_model = dict((re.findall("([0-9]+): ([0-9a-f]{8})", real_model_proc.stdout.decode('ASCII'))))
 
