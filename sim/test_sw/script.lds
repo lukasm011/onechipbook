@@ -1,6 +1,6 @@
 ENTRY(_start)
 SECTIONS
 {
-    . = 0x4000;
+    . = PROGSTART;
     .text : {*(.text)}
 }
